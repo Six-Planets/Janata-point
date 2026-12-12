@@ -2,7 +2,7 @@
 //!
 //! `daily_loop` wakes every minute. It (1) marks a unit vacant once its tenant's move-out day has
 //! come, and (2) once a day, at the admin's chosen Dhaka time, builds one post per vacant unit (or
-//! one per building), renders its picture with `scripts/render-post.sh`, publishes it to the
+//! one per building), renders its picture with `scripts/render-square.py`, publishes it to the
 //! Facebook Page and adds a share-checklist row for every active Facebook group. Meta removed the
 //! Groups API in April 2024, so the admin shares group posts with one tap (routes/admin/vacancy.rs).
 
@@ -273,16 +273,17 @@ pub async fn run(st: &AppState, source: &str) -> AppResult<usize> {
     Ok(list.len())
 }
 
-/// render-post.sh and the brand folder: the Docker image ships them in /opt/janata; `cargo run`
-/// from `backend/` uses the repo copies. `RENDER_SCRIPT` / `CONTENT_DIR` override both.
+/// render-square.py (Pillow + libraqm: ffmpeg's drawtext in the image does not shape Bangla) and
+/// the brand folder: the Docker image ships them in /opt/janata; `cargo run` from `backend/` uses
+/// the repo copies. `RENDER_SQUARE` / `CONTENT_DIR` override both.
 fn render_paths() -> (PathBuf, PathBuf) {
     let content = std::env::var("CONTENT_DIR").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("content"));
-    let script = std::env::var("RENDER_SCRIPT").map(PathBuf::from).unwrap_or_else(|_| {
-        let docker = PathBuf::from("/opt/janata/scripts/render-post.sh");
+    let script = std::env::var("RENDER_SQUARE").map(PathBuf::from).unwrap_or_else(|_| {
+        let docker = PathBuf::from("/opt/janata/scripts/render-square.py");
         if docker.exists() {
             docker
         } else {
-            PathBuf::from("scripts/render-post.sh")
+            PathBuf::from("scripts/render-square.py")
         }
     });
     (script, content)
@@ -302,7 +303,7 @@ async fn render_picture(st: &AppState, d: &Draft) -> Option<String> {
         .filter(|p| p.exists())
         .unwrap_or_else(|| content.join("default_rent.webp"));
     let out_dir = std::env::temp_dir().join(format!("vacancy-{}", Uuid::new_v4()));
-    let result = tokio::process::Command::new("bash")
+    let result = tokio::process::Command::new("python3")
         .arg(&script)
         .arg("--photo")
         .arg(&photo)
@@ -315,12 +316,11 @@ async fn render_picture(st: &AppState, d: &Draft) -> Option<String> {
             d.headline_en.as_str(),
             "--cta-bn",
             d.cta_bn.as_str(),
-            "--formats",
-            "square",
         ])
-        .arg("--out-dir")
-        .arg(&out_dir)
-        .env("CONTENT_DIR", &content)
+        .arg("--content")
+        .arg(&content)
+        .arg("--out")
+        .arg(out_dir.join("square.jpg"))
         .kill_on_drop(true)
         .output()
         .await;
@@ -340,11 +340,11 @@ async fn render_picture(st: &AppState, d: &Draft) -> Option<String> {
             }
         }
         Ok(o) => {
-            tracing::warn!(stderr = %String::from_utf8_lossy(&o.stderr), "vacancy picture: render-post.sh failed");
+            tracing::warn!(stderr = %String::from_utf8_lossy(&o.stderr), "vacancy picture: render-square.py failed");
             None
         }
         Err(e) => {
-            tracing::warn!(error = %e, "vacancy picture: could not run render-post.sh");
+            tracing::warn!(error = %e, "vacancy picture: could not run render-square.py");
             None
         }
     };

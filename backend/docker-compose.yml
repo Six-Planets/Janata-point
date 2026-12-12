@@ -1,0 +1,45 @@
+# Local development: PostgreSQL + PostGIS and the API.
+#   docker compose up -d --build
+#   App: http://localhost:${WEB_PORT} (default 3000)
+#   API: http://localhost:${API_PORT}/healthz    DB: localhost:5433 (user/pass janata)
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: janata
+      POSTGRES_PASSWORD: janata
+      POSTGRES_DB: janata
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U janata -d janata"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://janata:janata@db:5432/janata
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The app (customer, worker and admin) at http://localhost:${WEB_PORT}
+  web:
+    build: ../web
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  uploads:

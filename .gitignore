@@ -1,0 +1,30 @@
+# Secrets and local settings (never commit)
+.env
+**/.env
+!**/.env.example
+.claude/settings.local.json
+local.properties
+
+# Build output and caches
+*.apk
+**/build/
+**/node_modules/
+**/dist/
+**/target/
+android/.gradle/
+android/.gradle-home/
+
+# IDE, OS and crash logs
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+hs_err_pid*.log
+
+# DevLens test-panel data (screenshots of the phone)
+.devlens/
+
+# JVM / Kotlin crash leftovers
+replay_pid*.log
+**/.kotlin/

@@ -45,11 +45,13 @@ backend/
 │   ├── 0002_worker_balances_scale.sql
 │   ├── 0003_message_orders_and_chat.sql
 │   ├── 0004_ai_inbox.sql
-│   └── 0005_facebook_posts.sql
-├── content/                    # brand DNA for generated posts: brand.env (colours, fonts, names, CTA) + fonts/ (Hind Siliguri, Wix Madefor Display)
+│   ├── 0005_facebook_posts.sql
+│   ├── 0006_knowledge_book_table.sql
+│   └── 0007_property_management.sql   # buildings, units, tenancies, rent_payments, daily_stays, fb_groups, vacancy posts (§2f)
+├── content/                    # brand DNA for generated posts: brand.env (colours, fonts, names, CTA) + fonts/ (Hind Siliguri, Wix Madefor Display) + default_rent.webp (stock flat photo for vacancy posts)
 ├── scripts/render-post.sh      # ffmpeg renderer: square.jpg (1080²) + reel.mp4 (1080×1920) from photos + headline (§2e)
 └── src/
-    ├── main.rs                 # config, DB pool, migrations, admin bootstrap, hourly cleanup task, server
+    ├── main.rs                 # config, DB pool, migrations, admin bootstrap, hourly cleanup task, inbox + vacancy-post background loops, server
     ├── config.rs               # env vars: DATABASE_URL, JWT_SECRET, OTP_PEPPER, ADMIN_PHONES, SMS_PROVIDER, CORS_ORIGINS, DEV_LOGIN, UPLOAD_DIR, FB_VERIFY_TOKEN, FB_PAGE_ACCESS_TOKEN
     ├── state.rs                # AppState { db, cfg, sms }
     ├── error.rs                # AppError → { "error": { code, message } } + HTTP status
@@ -61,10 +63,12 @@ backend/
     │   └── otp.rs              # code generation, hashing, refresh tokens
     ├── domain/                 # pure business rules, no I/O, unit-tested
     │   ├── booking_state.rs    # allowed transitions per role (SRS §4)
-    │   └── pricing.rs          # validate final_amount, compute commission
+    │   ├── pricing.rs          # validate final_amount, compute commission
+    │   └── vacancy.rs          # vacancy post text: Bangla digits, ৳ grouping, floor names, captions, picture headline (UC-30)
     ├── services/               # DB + domain + notifications in one transaction
     │   ├── bookings.rs         # booking reads, transition, complete, assign, payment correction, ratings
     │   ├── notify.rs           # in-app notifications (user's language) + SMS
+    │   ├── vacancy.rs          # daily vacancy post: 1-minute loop, frees units on move-out day, builds/renders/publishes posts, group share rows (§2f)
     │   └── audit.rs            # audit_log writer
     ├── integrations/
     │   ├── sms.rs              # `log` provider (development); real BD gateway (planned)
@@ -77,7 +81,9 @@ backend/
         ├── posts.rs                    # management Facebook Page post suggestions & direct publishing
         ├── rentals.rs                  # home rent: browse, detail, enquire, my listings (UC-13, UC-15)
         ├── uploads.rs                  # photo upload: sniff → decode → resize ≤1280 px → JPEG (EXIF gone) → UPLOAD_DIR
-        └── admin/ { catalog.rs workers.rs bookings.rs support.rs rentals.rs reports.rs }
+        └── admin/ { catalog.rs workers.rs bookings.rs support.rs rentals.rs reports.rs
+                     properties.rs   # buildings, units, tenants, rent roll, day stays (UC-27–UC-29)
+                     vacancy.rs }    # vacancy post settings, Facebook groups, post now, share checklist (UC-30)
 ```
 
 Queries use `sqlx::query` / `query_as` at runtime (not the compile-time `query!` macros), so building does not need a live database.
@@ -222,6 +228,19 @@ Options: `--cta-bn/--cta-en` (override the brand CTA), `--music file.mp3`, `--fo
 4. Rendering: synchronous request vs a background job (a reel takes several seconds of CPU on the 2-vCPU VPS), and how long rendered videos are kept on the `uploads` volume.
 5. Video publishing needs the Page Reels/video Graph API (`/{page-id}/video_reels`), which the current `publish_page_post` (`/feed`, `/photos`) does not cover.
 
+## 2f. Property management & daily vacancy post (UC-27 to UC-30)
+
+Admin-only. Tables in [02-database.md §9](02-database.md), endpoints in [03-api.md §12](03-api.md), web screens **Buildings** (`/buildings`, `/buildings/:id`), **Rent roll** (`/rent-roll`) and **Auto-post** (`/autopost`) in `web/src/pages/admin/Properties.tsx` and `AutoPost.tsx`.
+
+**Daily loop** (`services::vacancy::daily_loop`, every 60 s):
+1. `release_moved_out`: a unit marked `occupied` with `available_from` ≤ today and no current tenancy becomes `vacant` (the tenant's move-out day has come).
+2. Claim today's run with one `UPDATE vacancy_post_settings SET last_run_on = today WHERE enabled AND post_time <= now AND last_run_on < today RETURNING …` (Asia/Dhaka), so a restart or a second API process never posts twice. Late servers post the same day when they come back.
+3. `run`: vacant units → drafts (one per unit or per building, `post_mode`) → caption from `domain::vacancy` → picture by `bash scripts/render-post.sh --formats square` (photo = unit's first, else building's, else `content/default_rent.webp`; badge "টু-লেট"/"দৈনিক ভাড়া", headline "৪ তলায় ফ্ল্যাট খালি|৳১৫,০০০/মাস", CTA "কল করুন <phone>") saved to `UPLOAD_DIR` → `vacancy_posts` row → one `vacancy_post_shares` row per active group → `facebook::publish_page_post` (3 s apart; `dry_run` without a Page token) → admins notified.
+
+If rendering fails the post uses the unit's photo (or goes without a picture); the Page gets the picture only when `PUBLIC_BASE_URL` is set (Facebook fetches it by URL). `RENDER_SCRIPT` and `CONTENT_DIR` override the script and brand folder; the Docker image has both in `/opt/janata`, `cargo run` from `backend/` uses the repo copies.
+
+**Why groups are not automatic:** Meta deprecated the Facebook Groups API in Graph API v19 (January 2024) and removed it from all versions on 22 April 2024, including `publish_to_groups`. No app, scheduler or official API can post into a group any more. Options weighed (2026-12-12): (1) Page automatic + groups by one-tap share — **chosen**; (2) a headless-browser bot logged in to a personal account — fully automatic but against Facebook's terms, risks checkpoints/bans and breaks when Facebook changes its pages; (3) Page only. The web Share button copies the caption and opens the phone's share sheet with the picture (`navigator.share({ files })`; Facebook drops pre-filled text, hence the copy), or opens the group link on a computer.
+
 ## 3. Security
 - TLS everywhere. HSTS on Nginx.
 - Facebook webhooks are accepted only with a valid `X-Hub-Signature-256` (HMAC-SHA256 with `FB_APP_SECRET`); without the secret (development) they are accepted with a warning — always set it in production. The page token and the Anthropic API key live only in `.env`.
@@ -276,7 +295,7 @@ Google Colab is not suitable for running it: notebooks stop after idle time or ~
 ## 6. Testing strategy
 | Level | What |
 |-------|------|
-| Unit | `domain::*`: every state transition × role, pricing rules, commission maths. Also phone normalising, OTP, Facebook webhook parsing and message splitting, Claude usage/cost maths, agent tool schemas (all strict) and time parsing. **Done: 18 tests (`cargo test`)** |
+| Unit | `domain::*`: every state transition × role, pricing rules, commission maths, vacancy post text (Bangla digits, ৳ grouping, floors, captions, picture headline; also runs without cargo: `rustc --edition 2021 --test src/domain/vacancy.rs`), quick-setup labels, Facebook group link cleaning. Also phone normalising, OTP, Facebook webhook parsing and message splitting, Claude usage/cost maths, agent tool schemas (all strict) and time parsing. **Done: 18 tests (`cargo test`)** |
 | AI agent | `backend/scripts/e2e-inbox.mjs` with a mock Claude server: **42 checks pass**, repeatable. Run the API with `ANTHROPIC_API_KEY=test-key`, `ANTHROPIC_BASE_URL=http://host.docker.internal:9999`, `AI_DEBOUNCE_MS=600`, `DEV_LOGIN=true`, then `node backend/scripts/e2e-inbox.mjs http://localhost:<API_PORT>` |
 | Integration | End-to-end API run against the Docker stack: book → assign → track → complete → review → settlement → complaint, then photo upload, home rent (post → review → browse → enquire → edit → reject → rented), reports, CSV and the unread count, plus refusal cases. **Done: 67 checks pass.** Run with `node backend/scripts/e2e.mjs http://localhost:3000 backend` while the stack is running. Planned: move it into `sqlx::test`, with a fresh database per test, so CI can run it |
 | Authorization | For each endpoint: wrong role gets 403, and another user's resource gets 404 |

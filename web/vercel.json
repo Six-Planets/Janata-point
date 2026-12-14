@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/v1/:path*", "destination": "https://janata-api.onrender.com/v1/:path*" },
+    { "source": "/healthz", "destination": "https://janata-api.onrender.com/healthz" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

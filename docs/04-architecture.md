@@ -294,6 +294,11 @@ The agent is part of the API, so it is deployed with the rest of the stack; the 
 5. Open **AI agent → Test chat**, try real questions, add instructions and knowledge, then switch **Practice mode** off.
 6. Back up the `pgdata` and `uploads` volumes nightly (e.g. `pg_dump` to a Hetzner Storage Box).
 
+### Live cloud deployment (Vercel + Render + Neon)
+- **Web (`web/`):** Deployed on Vercel (`janata-point`) at **https://janata-point.vercel.app**. `web/vercel.json` proxies `/v1/*` and `/healthz` to the Render API and falls back all SPA routes to `/index.html`, so same-origin API calls, `/v1/files/*`, and `/v1/facebook/oauth/callback` work under `PUBLIC_BASE_URL=https://janata-point.vercel.app`.
+- **API (`backend/`):** Deployed as a Render Free Docker Web Service (`janata-api`, Singapore) at **https://janata-api.onrender.com** via `render.yaml` (`config.rs` reads `BIND_ADDR` or falls back to `0.0.0.0:$PORT`, `DEV_LOGIN=false`, `ADMIN_PHONES=01700000000`, `DB_MAX_CONNECTIONS=5`). Note: Render's free tier spins down after ~15 min of inactivity (keep-alive ping needed for the daily 09:00 vacancy loop) and uses an ephemeral `/data/uploads` disk across restarts.
+- **Database:** Neon PostgreSQL 16 + PostGIS 3.6 (`aws-ap-southeast-1`, Singapore; `postgis`, `pgcrypto`, `btree_gist` enabled). Neon scales to zero when idle and wakes automatically on the next query without a 7-day manual unpause limit.
+
 ### Self-hosted Docker deployment template (`deploy/hetzner/`)
 Reference scripts for running the Docker stack (`db`, `api`, `web`) behind Caddy on a Linux VPS:
 - `deploy/hetzner/janata-deploy.sh` + `docker-compose.prod.yml`: Docker stack `janata` in `/srv/janata` (`web` on `127.0.0.1:3100`), secrets created once in `/etc/janata/janata.env` and `db.env` (random `JWT_SECRET`, `OTP_PEPPER`, DB password; `PUBLIC_BASE_URL`, `CORS_ORIGINS`), and `/etc/caddy/sites/janata.caddy` for HTTPS with Caddy basic auth in front of everything except `/v1/files/*`, `/v1/webhooks/*`, and `/v1/facebook/oauth/callback`.

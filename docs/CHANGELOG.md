@@ -1,6 +1,10 @@
 # Documentation Changelog
 Newest first. Maintained by the `docs-sync` skill.
 
+## 2026-12-14: Cloud deployment to Vercel, Render, and Neon (Singapore)
+- **Change:** Deployed the web frontend to Vercel (`https://janata-point.vercel.app`, `web/vercel.json` proxying `/v1/*` and `/healthz` to the API), the Rust API Docker container to Render Free Singapore (`https://janata-api.onrender.com` via `render.yaml`, `config.rs` `PORT` fallback, removed hardcoded `ENV BIND_ADDR` in `backend/Dockerfile`), and PostgreSQL 16 + PostGIS 3.6 to Neon Singapore (`aws-ap-southeast-1`, no 7-day pause limit). Verified `/healthz`, `/v1/meta`, `/v1/categories`, and `/autopost` live; Meta Developer verification (`FB_APP_ID` / `FB_APP_SECRET`) and live Page post test remain pending.
+- **Docs updated:** 04-architecture.md (§5 live cloud deployment), README.md (build status), CHANGELOG.md
+
 ## 2026-12-14: Log in with Facebook for the to-let posts
 - **Change:** Implemented Facebook OAuth login inside the app's Auto-post section (no tokens to copy). New migration `0008_facebook_connection.sql` (`facebook_connection`, `facebook_pages_pending`), `routes/admin/facebook_connect.rs` (OAuth start with signed state, public callback, choose Page, disconnect, status with token check), `facebook::page_for_posting` (connected Page first, then `FB_PAGE_ACCESS_TOKEN`), Auto-post page **Facebook Page** card, plus `deploy/hetzner/` self-hosted Docker/Caddy deploy scripts. Verified with `cargo test` (33/33 incl. `oauth_state`), web typecheck + build, and `e2e-property.mjs` (41/41). Forked `touhid95/Janata-point` to `Six-Planets/Janata-point` with a PR upstream.
 - **Docs updated:** 01-SRS.md (UC-30), 02-database.md (§9), 03-api.md (§9 error codes, §12 Facebook connection), 04-architecture.md (§2f, §5, §6), 05-user-guides.md (C: daily to-let post step 0), README.md (build status, decisions)

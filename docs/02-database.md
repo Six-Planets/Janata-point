@@ -277,6 +277,9 @@ Admin-only tables for UC-27 to UC-30. Enums: `unit_status` (`vacant`\|`occupied`
 | `vacancy_posts` | Every post made | `run_date` (Dhaka date), `source` (`schedule`\|`manual`), `property_id`, `unit_ids` (uuid[]), `caption`, `image_url`, `page_status` (`pending`\|`published`\|`dry_run`\|`failed`\|`skipped`), `fb_post_id`, `error` |
 | `vacancy_post_shares` | One row per post per active group (the one-tap checklist) | `post_id`, `group_id`, `status` (`pending`\|`shared`\|`skipped`), `shared_at`; unique (`post_id`, `group_id`) |
 
+| `facebook_connection` (`0008_facebook_connection.sql`) | The Page the to-let posts go to, connected with "Log in with Facebook" (one row, `id = 1`; used before `FB_PAGE_ID`/`FB_PAGE_ACCESS_TOKEN`) | `page_id`, `page_name`, `page_token` (does not expire), `fb_user_name`, `connected_by`, `connected_at` |
+| `facebook_pages_pending` (`0008`) | Pages found at the last login, waiting for the admin to pick one (deleted after 1 hour) | `page_id` (PK), `page_name`, `page_token`, `fb_user_name`, `created_by`, `created_at` |
+
 **A month's rent status** (rent roll and the floor grid): a tenancy counts in month M if `start_date < M + 1 month` and (`end_date IS NULL` or `end_date > M`). Due = `COALESCE(rent_payments.amount_due, tenancies.monthly_rent)`; `paid` when paid ≥ due, `partial` when paid > 0, else `unpaid`.
 
 **What gets posted:** units with `status = 'vacant'`, `auto_post`, in an `active` building, with no `booked` day stay covering today; `daily`-only units only when `include_daily` is on.

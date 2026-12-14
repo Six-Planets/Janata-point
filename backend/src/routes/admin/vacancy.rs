@@ -29,7 +29,8 @@ use crate::{
 pub struct SettingsOut {
     #[serde(flatten)]
     settings: Settings,
-    /// A Page token is set, so Page posts really go out (otherwise they are only logged).
+    /// A Page is connected ("Log in with Facebook" or FB_PAGE_ACCESS_TOKEN), so Page posts really
+    /// go out (otherwise they are only logged).
     page_connected: bool,
     /// PUBLIC_BASE_URL is set, so Facebook can fetch the post picture.
     pictures_public: bool,
@@ -41,7 +42,7 @@ async fn settings_out(st: &AppState) -> AppResult<SettingsOut> {
     let active_groups: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fb_groups WHERE active").fetch_one(&st.db).await?;
     Ok(SettingsOut {
         settings,
-        page_connected: !st.cfg.fb_page_access_token.is_empty(),
+        page_connected: crate::integrations::facebook::page_for_posting(st).await.is_some(),
         pictures_public: !st.cfg.public_base_url.is_empty(),
         active_groups,
     })

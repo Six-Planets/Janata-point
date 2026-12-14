@@ -198,6 +198,7 @@ Dates are `YYYY-MM-DD`, `to` is inclusive, and the default is the last 30 days. 
 | `NOT_DAILY_UNIT` | Day stay on a unit rented only `monthly` (§12) |
 | `INVALID_GROUP_URL` | Not a Facebook group link (§12) |
 | `NOTHING_VACANT` | "Post now" found no vacant unit with auto-post on (HTTP 409) (§12) |
+| `FB_APP_NOT_READY` | "Log in with Facebook" started but `FB_APP_ID`, `FB_APP_SECRET` or `PUBLIC_BASE_URL` is not set on the server (§12) |
 
 **Status:** All sections are implemented in `backend/`.
 
@@ -333,5 +334,15 @@ All routes are admin only (role A). Money is sent and returned as decimal string
 | PATCH | `/admin/fb-groups/:id` | `{ url, name?, active? }` |
 | DELETE | `/admin/fb-groups/:id` | 204 (its share rows go too) |
 
-Publishing uses the same Page connection as §10 (`FB_PAGE_ACCESS_TOKEN`, `FB_PAGE_ID`, permission `pages_manage_posts`; the picture is sent as `PUBLIC_BASE_URL` + `/v1/files/…`). There is no endpoint for posting to groups: Meta removed the Groups API (`publish_to_groups`) on 22 April 2024.
+### Facebook Page connection ("Log in with Facebook")
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/admin/facebook/connection?check=` | `{ app_ready, redirect_uri, source (login\|env\|none), page_id, page_name, fb_user_name, connected_at, token_ok, token_error, pending_pages[{ page_id, page_name, fb_user_name }] }`. `check=true` asks Facebook whether the Page token still works |
+| POST | `/admin/facebook/oauth/start` | → `{ url }`: the Facebook login dialog (`scope=pages_show_list,pages_manage_posts,pages_read_engagement`, signed `state` valid 15 min). `FB_APP_NOT_READY` |
+| GET | `/facebook/oauth/callback?code=&state=` | Public (Facebook sends the browser here). Swaps the code for a long-lived user token, reads `/me/accounts` (Pages with `CREATE_CONTENT`), connects a single Page or keeps several for choosing, then redirects to `/autopost?fb=connected\|choose\|error&msg=` |
+| POST | `/admin/facebook/pages/:page_id/connect` | Pick one of the pending Pages → connection |
+| DELETE | `/admin/facebook/connection` | 204: disconnect (posts fall back to `FB_PAGE_ACCESS_TOKEN`, else dry run) |
+
+Publishing (here and §10) uses the Page connected above, else `FB_PAGE_ACCESS_TOKEN` + `FB_PAGE_ID` (permission `pages_manage_posts`; the picture is sent as `PUBLIC_BASE_URL` + `/v1/files/…`). There is no endpoint for posting to groups: Meta removed the Groups API (`publish_to_groups`) on 22 April 2024.
 

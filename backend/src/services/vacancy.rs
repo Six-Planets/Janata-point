@@ -228,6 +228,8 @@ pub async fn run(st: &AppState, source: &str) -> AppResult<usize> {
     let groups: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM fb_groups WHERE active ORDER BY created_at")
         .fetch_all(&st.db)
         .await?;
+    // A Page connected with "Log in with Facebook" (or FB_PAGE_ACCESS_TOKEN): otherwise a dry run.
+    let live = facebook::page_for_posting(st).await.is_some();
     for (i, d) in list.iter().enumerate() {
         let image_url = render_picture(st, d).await;
         let post_id: Uuid = sqlx::query_scalar(
@@ -257,7 +259,7 @@ pub async fn run(st: &AppState, source: &str) -> AppResult<usize> {
                 tokio::time::sleep(Duration::from_secs(3)).await;
             }
             match facebook::publish_page_post(st, &d.caption, image_url.as_deref()).await {
-                Ok(id) if st.cfg.fb_page_access_token.is_empty() => ("dry_run", Some(id), None),
+                Ok(id) if !live => ("dry_run", Some(id), None),
                 Ok(id) => ("published", Some(id), None),
                 Err(e) => ("failed", None, Some(e)),
             }

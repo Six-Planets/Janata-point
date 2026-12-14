@@ -95,6 +95,14 @@ const gid = r.data?.id;
 r = await api("POST", "/admin/fb-groups", { url: "https://example.com/groups/x" });
 ok(r.status === 400 && r.data?.error?.code === "INVALID_GROUP_URL", "non-Facebook link refused", show(r));
 
+r = await api("GET", "/admin/facebook/connection");
+ok(r.status === 200 && ["none", "env", "login"].includes(r.data.source) && r.data.redirect_uri.endsWith("/v1/facebook/oauth/callback"), "facebook connection status", show(r));
+const appReady = r.data?.app_ready;
+r = await api("POST", "/admin/facebook/oauth/start");
+ok(appReady ? r.status === 200 && r.data.url.includes("facebook.com") && r.data.url.includes("pages_manage_posts") : r.status === 400 && r.data?.error?.code === "FB_APP_NOT_READY", "facebook login start", show(r));
+const cb = await fetch(BASE + "/facebook/oauth/callback?code=x&state=forged", { redirect: "manual" });
+ok(cb.status >= 300 && cb.status < 400 && (cb.headers.get("location") || "").includes("fb=error"), "forged login callback is refused", `${cb.status} ${cb.headers.get("location")}`);
+
 const base = (await api("GET", "/admin/vacancy/settings")).data;
 const keep = { enabled: false, post_time: String(base.post_time).slice(0, 5), post_to_page: true, include_daily: true, footer: "", hashtags: base.hashtags };
 r = await api("PATCH", "/admin/vacancy/settings", { ...keep, post_mode: "per_unit" });

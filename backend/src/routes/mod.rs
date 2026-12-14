@@ -109,6 +109,14 @@ fn api() -> Router<AppState> {
         .route("/admin/vacancy/shares/:id", post(admin::vacancy::update_share))
         .route("/admin/fb-groups", get(admin::vacancy::list_groups).post(admin::vacancy::add_group))
         .route("/admin/fb-groups/:id", patch(admin::vacancy::update_group).delete(admin::vacancy::delete_group))
+        // "Log in with Facebook" to connect the Page for to-let posts (UC-30)
+        .route(
+            "/admin/facebook/connection",
+            get(admin::facebook_connect::get_connection).delete(admin::facebook_connect::disconnect),
+        )
+        .route("/admin/facebook/oauth/start", post(admin::facebook_connect::start))
+        .route("/admin/facebook/pages/:page_id/connect", post(admin::facebook_connect::choose))
+        .route("/facebook/oauth/callback", get(admin::facebook_connect::callback))
         // Notifications
         .route("/notifications/unread-count", get(notifications::unread_count))
         .route("/notifications", get(notifications::list))

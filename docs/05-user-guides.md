@@ -134,12 +134,13 @@ Shows bookings by status, bookings waiting for a worker, open complaints, listin
 - **Rent this month (ভাড়ার হিসাব):** from the Buildings page. Pick a month (and a building if you like) to see every tenant, what they owe and what they paid, with one-tap **Paid** buttons, the month's totals and the income from guest rooms.
 
 ### Daily to-let post (web panel: **Auto-post** / **অটো পোস্ট**)
+0. **Connect your Facebook Page:** at the top of **Auto-post** tap **Log in with Facebook and connect a Page**, log in on Facebook, allow the app, and pick the Page (if you manage more than one). The card then shows the Page with ✓ working. You never need to copy a token. **Disconnect** removes it.
 1. **Groups:** open Facebook, open each to-let group you use, copy its link (address bar, or Share → Copy link) and paste it under **Facebook groups** → **Add group**. Untick **Active** to pause a group.
 2. **Settings:** tick **Post every day automatically**, pick the time (Bangladesh time, 9:00 by default), choose **One post per flat** or **One post per building**, and whether guest rooms (per day) are included. Add a last line (for example your business name) and hashtags if you like. **Save**. If you switch it on after today's time, it starts tomorrow.
 3. **Every morning** each vacant flat (with "include in the daily post" ticked) is posted on your Facebook Page with a picture showing the floor and the rent, and a Bangla text with the address, rooms, rent, advance, from when and your phone number. You get a notification when it is done.
 4. **Groups take one tap each:** Facebook does not let any app post in groups (since April 2024). Open **Auto-post** on your phone; under each post, tap **Share** next to a group. The text is copied, and the share screen opens with the picture: choose **Facebook** → **Group** → the group, **paste** the text, and post. Then tap **Done**. (On a computer, **Share** copies the text and opens the group; use **Picture** to download the image.)
 5. **Post now** makes today's posts straight away; **Preview today** shows what would be posted without posting.
-6. If a post says **Dry run**, the server has no Facebook Page token yet; if Page posts have no picture, ask your developer to set `PUBLIC_BASE_URL`.
+6. If a post says **Dry run**, no Facebook Page is connected yet (step 0); if Page posts have no picture, ask your developer to set `PUBLIC_BASE_URL`.
 
 ### Fixing a job
 Open the booking and use **Edit payment** to change the amount or payment status, or **Change status** to complete or cancel it. Every change is saved in the audit log.

@@ -53,10 +53,80 @@ export function AutoPost() {
           "প্রতিদিন সকালে খালি ফ্ল্যাটগুলো আপনার ফেসবুক পেজে নিজে থেকেই পোস্ট হবে। ফেসবুক ২০২৪ সালের এপ্রিল থেকে অ্যাপ দিয়ে গ্রুপে পোস্ট বন্ধ করে দিয়েছে, তাই প্রতিটা গ্রুপের জন্য নিচে পোস্ট রেডি থাকবে: 'শেয়ার' চাপুন, গ্রুপ বাছুন, টেক্সট পেস্ট করুন (আগেই কপি হয়ে যায়) আর পোস্ট করুন।"
         )}
       </div>
+      <FacebookCard onChange={settings.reload} />
       <Loaded state={settings}>{(s: any) => <SettingsCard s={s} onSaved={settings.reload} />}</Loaded>
       <TodayPosts onRun={settings.reload} />
       <Groups onChange={settings.reload} />
     </section>
+  );
+}
+
+/** "Log in with Facebook" to connect the Page the posts go to (no token pasting). */
+function FacebookCard({ onChange }: { onChange: () => void }) {
+  const { t } = useI18n();
+  const conn = useLoad(() => get("/admin/facebook/connection?check=true"));
+  const a = useAction();
+  const params = new URLSearchParams(window.location.search);
+  const result = params.get("fb");
+  const msg = params.get("msg");
+  const login = () => a.run(async () => (window.location.href = (await post("/admin/facebook/oauth/start")).url));
+  const reload = () => (conn.reload(), onChange());
+  return (
+    <div className="card stack">
+      <h3>🔗 {t("Facebook Page", "ফেসবুক পেজ")}</h3>
+      {result === "connected" && <div className="ok">✓ {t("Page connected.", "পেজ যুক্ত হয়েছে।")}</div>}
+      {result === "error" && <div className="error">{t("Facebook login failed", "ফেসবুক লগইন হয়নি")}: {msg}</div>}
+      <Loaded state={conn}>
+        {(c: any) => (
+          <>
+            {c.source === "login" && (
+              <div className="row between">
+                <span>
+                  ✅ <b>{c.page_name}</b>{" "}
+                  <small className="muted">
+                    ({t("connected by", "যুক্ত করেছেন")} {c.fb_user_name || "—"}, {when(c.connected_at)})
+                  </small>
+                </span>
+                {c.token_ok === false && <span className="error">{t("Facebook refused the token", "ফেসবুক টোকেন নিচ্ছে না")}: {c.token_error}</span>}
+                {c.token_ok === true && <span className="ok">✓ {t("working", "কাজ করছে")}</span>}
+              </div>
+            )}
+            {c.source === "env" && <div className="muted">{t("Using the Page token set on the server (FB_PAGE_ACCESS_TOKEN).", "সার্ভারে দেওয়া পেজ টোকেন (FB_PAGE_ACCESS_TOKEN) ব্যবহার হচ্ছে।")}</div>}
+            {c.source === "none" && <div className="error">{t("No Facebook Page connected: posts are only saved here (dry run).", "কোনো ফেসবুক পেজ যুক্ত নেই: পোস্ট শুধু এখানে জমা থাকছে (ড্রাই-রান)।")}</div>}
+            {c.pending_pages.length > 0 && (
+              <div className="box stack">
+                <b>{t("Choose the Page for to-let posts", "টু-লেট পোস্টের জন্য পেজ বাছুন")}</b>
+                {c.pending_pages.map((p: any) => (
+                  <div key={p.page_id} className="row between">
+                    <span>📄 {p.page_name}</span>
+                    <button className="btn primary small" disabled={a.busy} onClick={() => a.run(async () => (await post(`/admin/facebook/pages/${p.page_id}/connect`), reload()))}>
+                      {t("Use this Page", "এই পেজ নিন")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {c.app_ready ? (
+              <div className="row gap">
+                <button className="btn primary" disabled={a.busy} onClick={login}>
+                  f {c.source === "login" ? t("Connect another Page", "অন্য পেজ যুক্ত করুন") : t("Log in with Facebook and connect a Page", "ফেসবুকে লগইন করে পেজ যুক্ত করুন")}
+                </button>
+                {c.source === "login" && (
+                  <button className="btn danger ghost small" disabled={a.busy} onClick={() => confirm(t("Disconnect this Page?", "এই পেজ বিচ্ছিন্ন করবেন?")) && a.run(async () => (await del("/admin/facebook/connection"), reload()))}>
+                    {t("Disconnect", "বিচ্ছিন্ন করুন")}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <small className="muted">
+                {t("Facebook login is not set up on the server yet (FB_APP_ID, FB_APP_SECRET, PUBLIC_BASE_URL).", "সার্ভারে এখনো ফেসবুক লগইন সেটআপ হয়নি (FB_APP_ID, FB_APP_SECRET, PUBLIC_BASE_URL)।")}
+              </small>
+            )}
+          </>
+        )}
+      </Loaded>
+      <ErrorBox error={a.error} />
+    </div>
   );
 }
 
@@ -111,9 +181,6 @@ function SettingsCard({ s, onSaved }: { s: any; onSaved: () => void }) {
         {t("Hashtags", "হ্যাশট্যাগ")}
         <input value={f.hashtags} onChange={(e) => setF({ ...f, hashtags: e.target.value })} />
       </label>
-      {!s.page_connected && (
-        <div className="error">{t("No Facebook Page token on the server (FB_PAGE_ACCESS_TOKEN): Page posts are only logged (dry run).", "সার্ভারে ফেসবুক পেজের টোকেন নেই (FB_PAGE_ACCESS_TOKEN): পেজের পোস্ট শুধু লগ হবে (ড্রাই-রান)।")}</div>
-      )}
       {s.page_connected && !s.pictures_public && (
         <div className="error">{t("PUBLIC_BASE_URL is not set: Facebook cannot load the picture, so Page posts go out as text only.", "PUBLIC_BASE_URL সেট করা নেই: ফেসবুক ছবি আনতে পারবে না, তাই পেজে শুধু টেক্সট যাবে।")}</div>
       )}
@@ -215,7 +282,7 @@ function PostCard({ p, onChange }: { p: any; onChange: () => void }) {
   const a = useAction();
   const pageLabel: Record<string, string> = {
     published: t("Posted on the Page", "পেজে পোস্ট হয়েছে"),
-    dry_run: t("Dry run (no Page token)", "ড্রাই-রান (টোকেন নেই)"),
+    dry_run: t("Dry run (no Page connected)", "ড্রাই-রান (পেজ যুক্ত নেই)"),
     failed: t("Page post failed", "পেজে পোস্ট ব্যর্থ"),
     skipped: t("Not sent to the Page", "পেজে পাঠানো হয়নি"),
     pending: t("Working…", "চলছে…"),

@@ -1,6 +1,10 @@
 # Documentation Changelog
 Newest first. Maintained by the `docs-sync` skill.
 
+## 2026-12-14: Log in with Facebook for the to-let posts
+- **Change:** Implemented Facebook OAuth login inside the app's Auto-post section (no tokens to copy). New migration `0008_facebook_connection.sql` (`facebook_connection`, `facebook_pages_pending`), `routes/admin/facebook_connect.rs` (OAuth start with signed state, public callback, choose Page, disconnect, status with token check), `facebook::page_for_posting` (connected Page first, then `FB_PAGE_ACCESS_TOKEN`), Auto-post page **Facebook Page** card, plus `deploy/hetzner/` self-hosted Docker/Caddy deploy scripts. Verified with `cargo test` (33/33 incl. `oauth_state`), web typecheck + build, and `e2e-property.mjs` (41/41). Forked `touhid95/Janata-point` to `Six-Planets/Janata-point` with a PR upstream.
+- **Docs updated:** 01-SRS.md (UC-30), 02-database.md (§9), 03-api.md (§9 error codes, §12 Facebook connection), 04-architecture.md (§2f, §5, §6), 05-user-guides.md (C: daily to-let post step 0), README.md (build status, decisions)
+
 ## 2026-12-12: Vacancy post compiled and tested; Bangla picture fix; LF line endings
 - **Change:** Built and tested on the user's Docker Desktop (Windows): `cargo test` 32 passed, web `typecheck` + `build` pass, new `backend/scripts/e2e-property.mjs` 38/38 against the full Docker stack. Two bugs found and fixed: (1) a Windows checkout gives `render-post.sh` CRLF endings, so bash failed (`set: pipefail: invalid option name`): new `.gitattributes` (`*.sh`, `*.py`, `backend/content/*.env` → LF) and the Dockerfile strips CR; (2) ffmpeg drawtext in the trixie image does not shape Bangla (নিচ → নচি), contrary to §2e: the vacancy picture is now drawn by new `backend/scripts/render-square.py` (Pillow + libraqm; image installs `python3-pil`, `libraqm0`), env override renamed `RENDER_SQUARE`. Project pushed to the user's private repo `Six-Planets/janata-point`.
 - **Docs updated:** 04-architecture.md (§2 layout, §2e ffmpeg note + Docker, §2f picture step, §6 tests), README.md (build status), `.env.example`

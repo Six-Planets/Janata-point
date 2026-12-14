@@ -85,7 +85,10 @@ impl Config {
             dev_login,
             upload_dir: var_or("UPLOAD_DIR", "./uploads"),
             database_url: var("DATABASE_URL")?,
-            bind_addr: var_or("BIND_ADDR", "0.0.0.0:8080"),
+            bind_addr: std::env::var("BIND_ADDR").unwrap_or_else(|_| {
+                let port = std::env::var("PORT").unwrap_or_else(|_| "8080".to_string());
+                format!("0.0.0.0:{port}")
+            }),
             jwt_secret,
             otp_pepper,
             admin_phones,

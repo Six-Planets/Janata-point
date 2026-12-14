@@ -24,7 +24,6 @@ ENV CONTENT_DIR=/opt/janata/content
 # Strip CR in case the files were checked out with Windows line endings.
 RUN sed -i 's/\r$//' /opt/janata/scripts/render-post.sh /opt/janata/content/brand.env \
  && chmod +x /opt/janata/scripts/render-post.sh && chown nobody /opt/janata/content
-ENV BIND_ADDR=0.0.0.0:8080
 ENV UPLOAD_DIR=/data/uploads
 # Photo storage (a Docker volume is mounted here); writable by the non-root user.
 RUN mkdir -p /data/uploads && chown nobody /data/uploads
